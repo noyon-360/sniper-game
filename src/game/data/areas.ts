@@ -53,6 +53,7 @@ export const AREAS: readonly Area[] = [
     allowedTimes: ["dawn", "noon"],
     baseWindMps: 6,
     temperatureC: -8,
+    humidityPct: 82,
     intel: [
       `Effective range band: ${TARGET_RANGE_M[0]}–${TARGET_RANGE_M[1]} m`,
       "Wind gusts channel through the north valley",

@@ -16,6 +16,7 @@ export const TOOLS: readonly Tool[] = [
     id: "ghillie-suit",
     name: "Ghillie suit",
     description: "Blend in. Detection builds more slowly.",
+    detectionMul: 0.7,
   },
   { id: "decoy", name: "Decoy", description: "A distraction that draws attention away from you." },
 ];

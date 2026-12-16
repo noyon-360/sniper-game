@@ -2,22 +2,36 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
-import { useMissionStore } from "@/game/store/mission-store";
-import type { AimProfile } from "@/game/systems/aim";
+import { currentZoom, useMissionStore } from "@/game/store/mission-store";
+import { crowdCapsules } from "@/game/systems/crowd";
 import {
   queueFire,
   queueMark,
   setHoldInput,
+  setZoom,
   stepMissionSim,
+  timeLeft,
+  viewAngles,
   type MissionSim,
+  type SimParams,
 } from "@/game/systems/mission-sim";
+import {
+  crosswind,
+  predictedImpactMil,
+  rangeAlongRay,
+  type HoldTable,
+} from "@/game/systems/rangefinder";
+import { forwardFromAngles } from "@/game/systems/scope";
 import { SPOTTER_HINT_TIMES_S, spotterHint } from "@/game/systems/spotter";
 import type { TargetDescription } from "@/game/systems/target";
 import { HUD_HZ } from "@/lib/constants";
 
 export interface SimDriverProps {
   simRef: RefObject<MissionSim>;
-  aim: AimProfile;
+  params: SimParams;
+  heightAt: (x: number, z: number) => number;
+  holdTable: HoldTable;
+  tools: { rangefinder: boolean; windMeter: boolean };
   /** Spotter hints only when the Spotter tool is equipped. */
   spotter: { clearing: { x: number; z: number }; description: TargetDescription } | null;
 }
@@ -25,19 +39,21 @@ export interface SimDriverProps {
 /**
  * Advances the mission sim each frame (mounted first, so it runs before the
  * camera and shooter), maps input to sim intents, and pushes a throttled
- * snapshot to the HUD store.
+ * snapshot to the HUD store. The sim is paused while the cursor is free
+ * (Esc), until the outcome is shown.
  */
-export function SimDriver({ simRef, aim, spotter }: SimDriverProps) {
-  const hudAcc = useRef(0);
+export function SimDriver({ simRef, params, heightAt, holdTable, tools, spotter }: SimDriverProps) {
+  const hudAcc = useRef(Infinity);
   const hintIndex = useRef(0);
   const seenMarkT = useRef<number | null>(null);
   const revealed = useRef(false);
 
   useEffect(() => {
     const sim = () => simRef.current;
+    const store = useMissionStore.getState;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "Backquote") {
-        useMissionStore.getState().toggleDebugOverlay();
+        store().toggleDebugOverlay();
         return;
       }
       if (!document.pointerLockElement) return;
@@ -47,36 +63,81 @@ export function SimDriver({ simRef, aim, spotter }: SimDriverProps) {
         e.preventDefault();
         queueFire(sim());
       }
+      if (e.code === "Tab") {
+        e.preventDefault();
+        store().setMapOpen(true);
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Shift") setHoldInput(sim(), false);
+      if (e.code === "Tab") store().setMapOpen(false);
     };
     const onMouseDown = (e: MouseEvent) => {
       if (e.button === 0 && document.pointerLockElement) queueFire(sim());
     };
-    const release = () => setHoldInput(sim(), false);
+    const release = () => {
+      setHoldInput(sim(), false);
+      store().setMapOpen(false);
+    };
+    const onLockChange = () => {
+      if (document.pointerLockElement) store().setStarted();
+      else release();
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     document.addEventListener("mousedown", onMouseDown);
     window.addEventListener("blur", release);
-    document.addEventListener("pointerlockchange", release);
+    document.addEventListener("pointerlockchange", onLockChange);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("blur", release);
-      document.removeEventListener("pointerlockchange", release);
+      document.removeEventListener("pointerlockchange", onLockChange);
     };
   }, [simRef]);
 
+  function pushHud(sim: MissionSim, store: ReturnType<typeof useMissionStore.getState>) {
+    hudAcc.current = 0;
+    const { breath, windNow } = sim;
+    const dir = forwardFromAngles(viewAngles(sim));
+    const range = rangeAlongRay(heightAt, sim.crowd ? crowdCapsules(sim.crowd) : [], sim.eye, dir);
+    let impactMil: { x: number; y: number } | null = null;
+    if (range !== null && (tools.rangefinder || tools.windMeter)) {
+      const p = predictedImpactMil(holdTable, range, crosswind(windNow, dir));
+      impactMil = { x: tools.windMeter ? p.x : 0, y: tools.rangefinder ? p.y : 0 };
+    }
+    store.setHud({
+      breath: breath.charge,
+      breathHoldS: breath.charge * params.aim.maxHoldS,
+      breathPenalty: breath.penaltyS > 0,
+      holding: breath.holding,
+      heartRate: Math.round(sim.bpm),
+      windSpeed: windNow.speed,
+      windX: windNow.x,
+      windZ: windNow.z,
+      gusting: windNow.gusting,
+      timeLeft: timeLeft(sim, params),
+      detection: sim.detection.level,
+      rangeM: range,
+      impactMil,
+    });
+  }
+
   useFrame((_, delta) => {
     const sim = simRef.current;
+    const store = useMissionStore.getState();
+    // Paused: cursor released before the outcome. Timers, crowd and detection freeze.
+    if (!store.pointerLocked && !store.outcome) {
+      if (hudAcc.current === Infinity) pushHud(sim, store);
+      return;
+    }
     // Clamp long frames (tab switch) so the sim never jumps.
     const dt = Math.min(delta, 0.1);
-    stepMissionSim(sim, dt, aim);
-    const store = useMissionStore.getState();
+    setZoom(sim, currentZoom(store));
+    stepMissionSim(sim, dt, params);
 
-    // Reveal the outcome once the bullet has landed.
+    // Reveal the outcome once the bullet has landed (or on timeout / compromise).
     const o = sim.outcome;
     if (!revealed.current && o.status !== "active" && o.revealAt !== null && sim.t >= o.revealAt) {
       revealed.current = true;
@@ -115,21 +176,7 @@ export function SimDriver({ simRef, aim, spotter }: SimDriverProps) {
     }
 
     hudAcc.current += dt;
-    if (hudAcc.current >= 1 / HUD_HZ) {
-      hudAcc.current = 0;
-      const { breath, windNow } = sim;
-      store.setHud({
-        breath: breath.charge,
-        breathHoldS: breath.charge * aim.maxHoldS,
-        breathPenalty: breath.penaltyS > 0,
-        holding: breath.holding,
-        heartRate: Math.round(sim.bpm),
-        windSpeed: windNow.speed,
-        windX: windNow.x,
-        windZ: windNow.z,
-        gusting: windNow.gusting,
-      });
-    }
+    if (hudAcc.current >= 1 / HUD_HZ) pushHud(sim, store);
   });
 
   return null;

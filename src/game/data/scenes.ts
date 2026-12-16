@@ -51,6 +51,10 @@ export interface LightingPreset {
   fogColor: string;
   /** FogExp2 density. Dawn is denser. */
   fogDensity: number;
+  /** HUD Conditions card label. */
+  fogLabel: string;
+  /** Sun glints off scope glass (MVP_PROMPT §6.9: none in dawn fog). */
+  scopeGlint: boolean;
   sunColor: string;
   sunIntensity: number;
   /** Sun elevation and azimuth in degrees (azimuth 0 = from −Z, 90 = from +X). */
@@ -116,6 +120,8 @@ export const LIGHTING: Record<Exclude<TimeOfDay, "night">, LightingPreset> = {
     skyBottom: "#aab3b8",
     fogColor: "#b3b6b5",
     fogDensity: 0.0012,
+    fogLabel: "Light fog",
+    scopeGlint: false,
     sunColor: "#ffcf9e",
     sunIntensity: 1.3,
     sunElevation: 7,
@@ -133,6 +139,8 @@ export const LIGHTING: Record<Exclude<TimeOfDay, "night">, LightingPreset> = {
     skyBottom: "#c9d3da",
     fogColor: "#cdd7de",
     fogDensity: 0.0008,
+    fogLabel: "Clear",
+    scopeGlint: true,
     sunColor: "#ffffff",
     sunIntensity: 2.1,
     sunElevation: 42,

@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
 import type { PerspectiveCamera } from "three";
 import { currentZoom, useMissionStore } from "@/game/store/mission-store";
+import { useSettingsStore } from "@/game/store/settings-store";
 import { setLook, viewAngles, type MissionSim } from "@/game/systems/mission-sim";
 import { applyLook, fovForZoom, type LookLimits } from "@/game/systems/scope";
 import { LOOK_SENSITIVITY } from "@/lib/constants";
@@ -43,7 +44,17 @@ export function CameraRig({ simRef, eye, limits }: CameraRigProps) {
       if (!document.pointerLockElement) return;
       const sim = simRef.current;
       const zoom = currentZoom(useMissionStore.getState());
-      setLook(sim, applyLook(sim.look, e.movementX, e.movementY, LOOK_SENSITIVITY, zoom, limits));
+      setLook(
+        sim,
+        applyLook(
+          sim.look,
+          e.movementX,
+          e.movementY,
+          LOOK_SENSITIVITY * useSettingsStore.getState().sensitivity,
+          zoom,
+          limits,
+        ),
+      );
     };
     const onWheel = (e: WheelEvent) => {
       if (!document.pointerLockElement) return;

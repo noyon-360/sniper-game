@@ -1,10 +1,9 @@
 /**
  * Placeholder sound effects synthesised with Web Audio (no asset files).
- * A real volume setting arrives with the settings menu; until then a fixed
- * master gain keeps it modest.
+ * `volume` (0–1) comes from the player's settings.
  */
 let ctx: AudioContext | null = null;
-const MASTER_GAIN = 0.35;
+const MASTER_GAIN = 0.5;
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined" || !("AudioContext" in window)) return null;
@@ -14,7 +13,8 @@ function audio(): AudioContext | null {
 }
 
 /** Short filtered noise burst; suppressed shots are quieter and duller. */
-export function playShot(suppressed: boolean): void {
+export function playShot(suppressed: boolean, volume: number): void {
+  if (volume <= 0) return;
   const ac = audio();
   if (!ac) return;
   const duration = suppressed ? 0.18 : 0.45;
@@ -30,7 +30,7 @@ export function playShot(suppressed: boolean): void {
   filter.type = "lowpass";
   filter.frequency.value = suppressed ? 900 : 3200;
   const gain = ac.createGain();
-  gain.gain.value = MASTER_GAIN * (suppressed ? 0.45 : 1);
+  gain.gain.value = MASTER_GAIN * volume * (suppressed ? 0.45 : 1);
   src.connect(filter).connect(gain).connect(ac.destination);
   src.start();
 }

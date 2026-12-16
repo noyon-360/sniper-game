@@ -2,19 +2,30 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef } from "react";
+import { AmmoCard } from "@/components/hud/ammo-card";
 import { ClickToAim } from "@/components/hud/click-to-aim";
+import { ConditionsCard } from "@/components/hud/conditions-card";
+import { DetectionCard } from "@/components/hud/detection-card";
 import { ControlsHint } from "@/components/hud/controls-hint";
 import { DebugOverlay } from "@/components/hud/debug-overlay";
 import { FpsReadout } from "@/components/hud/fps-readout";
 import { HudFrame } from "@/components/hud/hud-frame";
 import { MarkToast } from "@/components/hud/mark-toast";
+import { Minimap } from "@/components/hud/minimap";
+import { ObjectiveBar } from "@/components/hud/objective-bar";
+import { PauseMenu } from "@/components/hud/pause-menu";
+import { RangeCard } from "@/components/hud/range-card";
 import { MissionBanner } from "@/components/hud/mission-banner";
 import { OperatorCard } from "@/components/hud/operator-card";
 import { ScopeOverlay } from "@/components/hud/scope-overlay";
 import { SpotterCallout } from "@/components/hud/spotter-callout";
+import { TabMap } from "@/components/hud/tab-map";
 import { TargetCard } from "@/components/hud/target-card";
+import { WindCard } from "@/components/hud/wind-card";
+import { getArea } from "@/game/data/areas";
 import { getMission } from "@/game/data/missions";
 import { resolveParts } from "@/game/data/parts";
+import { getLighting } from "@/game/data/scenes";
 import { useLoadoutStore } from "@/game/store/loadout-store";
 import { useMissionStore } from "@/game/store/mission-store";
 import { useSelectionStore } from "@/game/store/selection-store";
@@ -46,9 +57,19 @@ export function MissionScreen() {
   const outcome = useMissionStore((s) => s.outcome);
   const spotter = useMissionStore((s) => s.spotter);
   const mark = useMissionStore((s) => s.mark);
+  const started = useMissionStore((s) => s.started);
+  const mapOpen = useMissionStore((s) => s.mapOpen);
   const debug = useQueryFlag("debug");
   const rootRef = useRef<HTMLDivElement>(null);
   const hasSpotter = tools.includes("spotter-scope");
+  const mission = getMission(missionId);
+  const area = getArea(areaId);
+  const resolved = resolveParts(parts);
+  const ammoDetail = [
+    resolved.ammo.name,
+    ...(resolved.muzzle.mods.suppressed ? ["Suppressed"] : []),
+  ].join(" · ");
+  const objective = mission.objectives.find((o) => o.kind === "primary")?.text ?? mission.name;
 
   const start = useCallback(
     (s: number) =>
@@ -106,7 +127,26 @@ export function MissionScreen() {
         {description && (
           <TargetCard description={description} className="absolute top-6 left-10 w-[420px]" />
         )}
+        <ObjectiveBar objective={objective} className="absolute top-0 left-1/2 -translate-x-1/2" />
+        <WindCard precise={tools.includes("wind-meter")} className="absolute top-[130px] left-10" />
+        <RangeCard
+          rangefinder={tools.includes("rangefinder")}
+          windMeter={tools.includes("wind-meter")}
+          className="absolute top-[330px] left-10"
+        />
+        <ConditionsCard
+          temperatureC={area.temperatureC}
+          humidityPct={area.humidityPct ?? 70}
+          fog={getLighting(timeOfDay).fogLabel}
+          className="absolute top-[560px] left-10"
+        />
         <OperatorCard className="absolute top-[130px] left-[1160px]" />
+        <AmmoCard detail={ammoDetail} className="absolute top-[360px] left-[1160px]" />
+        <DetectionCard className="absolute top-[540px] left-[1160px]" />
+        <Minimap
+          layout={mission.minimap}
+          className="absolute top-[730px] left-[1200px] w-[200px]"
+        />
         {hasSpotter && (
           <SpotterCallout
             className="absolute top-[720px] left-10"
@@ -124,10 +164,13 @@ export function MissionScreen() {
       </HudFrame>
       <ControlsHint />
       {debug && <FpsReadout />}
+      {mapOpen && locked && <TabMap layout={mission.tacticalMap} />}
       {outcome ? (
         <MissionBanner outcome={outcome} onRetry={retry} />
+      ) : locked ? null : started ? (
+        <PauseMenu seed={seed} onResume={aim} onRestart={retry} />
       ) : (
-        !locked && <ClickToAim onAim={aim} />
+        <ClickToAim onAim={aim} />
       )}
     </div>
   );

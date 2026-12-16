@@ -63,3 +63,14 @@ export const RECOIL_RAD = 0.012;
 
 /** HUD refresh rate for fast-changing values (≤ 15 Hz per MVP_PROMPT §7). */
 export const HUD_HZ = 15;
+
+/* Detection (MVP_PROMPT §6.9), in percent. */
+export const DETECTION_SHOT = 20;
+export const DETECTION_SHOT_SUPPRESSED = 8;
+/** Per second while zoomed ≥ 8x with sun glint. Nominal for a glint-0.4 scope. */
+export const DETECTION_GLINT_PER_S = 0.3;
+export const DETECTION_GLINT_MIN_ZOOM = 8;
+export const DETECTION_WRONG_MARK = 5;
+export const DETECTION_DECAY_PER_S = 0.5;
+/** Decay starts this long after the last detection gain. */
+export const DETECTION_DECAY_DELAY_S = 3;

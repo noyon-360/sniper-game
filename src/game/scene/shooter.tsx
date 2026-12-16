@@ -14,7 +14,9 @@ import { SCENE_COLORS } from "@/game/data/scenes";
 import type { Vec3 } from "@/game/physics/ballistics";
 import { useMissionStore, type ShotSummary } from "@/game/store/mission-store";
 import { fireShot, type MissionSim } from "@/game/systems/mission-sim";
+import type { DetectionProfile } from "@/game/systems/detection";
 import type { BallisticProfile } from "@/game/systems/shooting";
+import { useSettingsStore } from "@/game/store/settings-store";
 import { playShot } from "@/lib/audio";
 
 export interface ShooterProps {
@@ -22,6 +24,7 @@ export interface ShooterProps {
   eye: readonly [number, number, number];
   ballistics: BallisticProfile;
   heightAt: (x: number, z: number) => number;
+  detection: DetectionProfile;
 }
 
 interface ShotFx {
@@ -43,7 +46,7 @@ const PUFF_FADE_S = 1.6;
  * mission rules), plays the report, animates a tracer, marks ground impacts,
  * and (debug) draws the path.
  */
-export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
+export function Shooter({ simRef, eye, ballistics, heightAt, detection }: ShooterProps) {
   const tracer = useRef<Mesh>(null);
   const puff = useRef<Mesh>(null);
   const mark = useRef<Mesh>(null);
@@ -71,7 +74,7 @@ export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
     const sim = simRef.current;
     const now = state.clock.elapsedTime;
 
-    const shot = fireShot(sim, ballistics, heightAt);
+    const shot = fireShot(sim, ballistics, heightAt, detection);
     if (shot) {
       const { result, metrics: m } = shot;
       const summary: ShotSummary = {
@@ -89,7 +92,7 @@ export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
             : (result.hit?.kind ?? "none"),
       };
       useMissionStore.getState().recordShot(summary, sim.ammo);
-      playShot(ballistics.suppressed);
+      playShot(ballistics.suppressed, useSettingsStore.getState().volume);
 
       fx.current = {
         path: result.path,

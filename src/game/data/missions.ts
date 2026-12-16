@@ -44,6 +44,17 @@ export const MISSIONS: readonly Mission[] = [
       player: { x: 68, y: 68, r: 8 },
       targetZone: { x: 352, y: 152, r: 21 },
     },
+    minimap: {
+      width: 200,
+      height: 170,
+      zones: [
+        { x: 10, y: 10, w: 80, h: 70, kind: "forest", opacity: 0.25 },
+        { x: 110, y: 60, w: 80, h: 90, kind: "forest", opacity: 0.25 },
+      ],
+      road: { y: 100, h: 10 },
+      player: { x: 35, y: 41, r: 5 },
+      targetZone: { x: 160, y: 104, r: 10 },
+    },
   },
 ];
 

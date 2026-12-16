@@ -5,7 +5,7 @@ import {
   type ShotResult,
 } from "@/game/physics/ballistics";
 import { createWind, sampleWind, type WindModel, type WindSample } from "@/game/physics/wind";
-import { AMMO_PER_MISSION, RECOIL_RAD } from "@/lib/constants";
+import { AMMO_PER_MISSION, DETECTION_WRONG_MARK, RECOIL_RAD } from "@/lib/constants";
 import { createRng } from "@/lib/random";
 import {
   aimOffset,
@@ -18,6 +18,16 @@ import {
 } from "./aim";
 import { crowdCapsules, pickNpc, stepCrowd, type CrowdState } from "./crowd";
 import {
+  addDetection,
+  INITIAL_DETECTION,
+  isCompromised,
+  shotDetection,
+  stepDetection,
+  type DetectionProfile,
+  type DetectionState,
+} from "./detection";
+import {
+  failMission,
   INITIAL_OUTCOME,
   resolveMark,
   resolveShot,
@@ -67,6 +77,16 @@ export interface MissionSim {
   /** Correctly marked NPC (highlighted). */
   markedId: string | null;
   lastMark: { result: MarkResult; t: number } | null;
+  detection: DetectionState;
+  /** Current scope magnification (fed from the UI store each frame). */
+  zoom: number;
+}
+
+/** Per-mission constants the sim needs each step. */
+export interface SimParams {
+  aim: AimProfile;
+  detection: DetectionProfile;
+  timeLimitS: number;
 }
 
 export interface MissionSimInit {
@@ -106,16 +126,19 @@ export function createMissionSim(init: MissionSimInit): MissionSim {
     outcome: INITIAL_OUTCOME,
     markedId: null,
     lastMark: null,
+    detection: INITIAL_DETECTION,
+    zoom: 1,
   };
 }
 
-export function stepMissionSim(sim: MissionSim, dt: number, profile: AimProfile): void {
+export function stepMissionSim(sim: MissionSim, dt: number, params: SimParams): void {
+  const profile = params.aim;
   sim.t += dt;
   sim.windNow = sampleWind(sim.wind, sim.t);
   sim.breath = stepBreath(sim.breath, sim.holdInput, dt, profile.maxHoldS);
   const target = breathSwayMultiplier(sim.breath);
   sim.swayMul += (target - sim.swayMul) * Math.min(1, dt * SWAY_EASE);
-  sim.bpm = heartRate(sim.breath);
+  sim.bpm = heartRate(sim.breath, sim.detection.level / 100);
   sim.offset = aimOffset(sim.t, profile, sim.swayMul, sim.bpm);
   sim.recoil *= Math.exp(-dt * RECOIL_DECAY);
   if (sim.crowd) stepCrowd(sim.crowd, dt);
@@ -124,6 +147,19 @@ export function stepMissionSim(sim: MissionSim, dt: number, profile: AimProfile)
     sim.markQueued = false;
     markAtReticle(sim);
   }
+  if (isActive(sim)) {
+    sim.detection = stepDetection(sim.detection, dt, sim.t, params.detection, sim.zoom);
+    if (isCompromised(sim.detection)) sim.outcome = failMission(sim.outcome, "compromised", sim.t);
+    if (sim.t >= params.timeLimitS) sim.outcome = failMission(sim.outcome, "timeout", sim.t);
+  }
+}
+
+export function setZoom(sim: MissionSim, zoom: number): void {
+  sim.zoom = zoom;
+}
+
+export function timeLeft(sim: MissionSim, params: Pick<SimParams, "timeLimitS">): number {
+  return Math.max(0, params.timeLimitS - sim.t);
 }
 
 /** Where the reticle actually points: look + sway (recoil is visual, after the shot). */
@@ -172,6 +208,8 @@ function markAtReticle(sim: MissionSim): void {
   const { outcome, result } = resolveMark(sim.outcome, npc?.id ?? null, sim.targetId);
   sim.outcome = outcome;
   if (result === "correct") sim.markedId = sim.targetId;
+  // The crowd notices odd behaviour.
+  if (result === "wrong") sim.detection = addDetection(sim.detection, DETECTION_WRONG_MARK, sim.t);
   sim.lastMark = { result, t: sim.t };
 }
 
@@ -192,6 +230,7 @@ export function fireShot(
   sim: MissionSim,
   ballistics: BallisticProfile,
   heightAt: (x: number, z: number) => number,
+  detection?: DetectionProfile,
 ): FiredShot | null {
   // Aim direction is read before consumeFire adds recoil.
   const aimDir = forwardFromAngles(viewAngles(sim));
@@ -213,6 +252,7 @@ export function fireShot(
     targets: sim.crowd ? crowdCapsules(sim.crowd) : [],
   });
   const arriveAt = sim.t + result.flightTime;
+  if (detection) sim.detection = addDetection(sim.detection, shotDetection(detection), sim.t);
   const { outcome, effect } = resolveShot(
     sim.outcome,
     result.hit,

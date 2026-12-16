@@ -49,6 +49,8 @@ export interface Area {
   baseWindMps: number;
   /** UI: forecast temperature, °C. */
   temperatureC: number;
+  /** UI: relative humidity shown on the HUD Conditions card. */
+  humidityPct?: number;
   /** UI: "Area intel" bullet points. */
   intel: string[];
   /** UI: terrain preview on the area screen. */
@@ -137,6 +139,8 @@ export interface Tool {
   id: string;
   name: string;
   description: string;
+  /** Multiplier on detection gains while equipped (e.g. 0.7 = 30% slower). */
+  detectionMul?: number;
 }
 
 export interface Mission {
@@ -156,6 +160,8 @@ export interface Mission {
   spotterNotes: string[];
   threats: string[];
   tacticalMap: MapLayout;
+  /** UI: HUD minimap (Figma 8:302, 200×170). */
+  minimap: MapLayout;
 }
 
 export interface Rank {

@@ -1,3 +1,8 @@
+"use client";
+
+import { currentZoom, useMissionStore } from "@/game/store/mission-store";
+import { fovForZoom } from "@/game/systems/scope";
+
 /* Figma "Scope View" (8:198): an 800×800 circle on a 900-tall frame. Geometry
    below is in that 800-unit space and scales with the circle. */
 const C = 400;
@@ -6,16 +11,16 @@ const GAP = 70; // half-length of the fine centre cross
 const MIL_SPACING = 45;
 const MIL_OFFSETS = [1, 2, 3, 4, 5, 6].flatMap((k) => [-k * MIL_SPACING, k * MIL_SPACING]);
 
-export interface ScopeOverlayProps {
-  /** Wind hold-off marker offset from centre, in mil-dot units (+ = right). Hidden when undefined. */
-  windHoldMils?: number;
-}
-
 /**
  * Circular scope mask with dark surround, edge vignette and reticle
- * (heavy posts, fine centre cross, mil dots, red wind hold-off ring).
+ * (heavy posts, fine centre cross, mil dots). The red ring is the predicted
+ * impact point from the Rangefinder / Wind meter: put it on the target.
  */
-export function ScopeOverlay({ windHoldMils = 2 }: ScopeOverlayProps) {
+export function ScopeOverlay() {
+  const impact = useMissionStore((s) => s.hud.impactMil);
+  const fovDeg = useMissionStore((s) => fovForZoom(currentZoom(s)));
+  // The circle is 800 units for 800/900 of the viewport height, which spans the vertical FOV.
+  const unitsPerMil = 900 / (((fovDeg * Math.PI) / 180) * 1000);
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
       <div className="relative aspect-square h-[min(88.9vh,88.9vw)] rounded-full shadow-[0_0_0_100vmax_var(--color-canvas),inset_0_0_90px_24px_color-mix(in_srgb,var(--color-canvas)_70%,transparent)]">
@@ -34,13 +39,15 @@ export function ScopeOverlay({ windHoldMils = 2 }: ScopeOverlayProps) {
               </g>
             ))}
           </g>
-          <circle
-            cx={C + windHoldMils * MIL_SPACING - 1}
-            cy={C}
-            r={6}
-            className="fill-none stroke-danger"
-            strokeWidth={2}
-          />
+          {impact && (
+            <circle
+              cx={C + impact.x * unitsPerMil}
+              cy={C + impact.y * unitsPerMil}
+              r={6}
+              className="fill-none stroke-danger"
+              strokeWidth={2}
+            />
+          )}
         </svg>
       </div>
     </div>

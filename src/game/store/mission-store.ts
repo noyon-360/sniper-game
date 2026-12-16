@@ -29,6 +29,14 @@ export interface HudSample {
   windX: number;
   windZ: number;
   gusting: boolean;
+  /** Seconds left on the mission clock. */
+  timeLeft: number;
+  /** Detection meter, 0–100. */
+  detection: number;
+  /** Rangefinder distance under the reticle (null: sky / out of range). */
+  rangeM: number | null;
+  /** Predicted impact vs. reticle in mils (x right, y down); null when no tool gives it. */
+  impactMil: { x: number; y: number } | null;
 }
 
 /**
@@ -55,6 +63,12 @@ export interface MissionUiState {
   spotter: { text: string; index: number } | null;
   /** Latest mark attempt; `n` increments so the toast re-triggers. */
   mark: { result: MarkResult; n: number } | null;
+  /** The player has locked the pointer at least once (Esc after that = pause). */
+  started: boolean;
+  /** Tab held: tactical map overlay. */
+  mapOpen: boolean;
+  setStarted: () => void;
+  setMapOpen: (open: boolean) => void;
   /** Pick a seed before the mission (briefing) so the target can be described. */
   prepare: (seed: number, description: TargetDescription) => void;
   begin: (seed: number, description: TargetDescription) => void;
@@ -80,6 +94,10 @@ const INITIAL_HUD: HudSample = {
   windX: 0,
   windZ: 0,
   gusting: false,
+  timeLeft: 0,
+  detection: 0,
+  rangeM: null,
+  impactMil: null,
 };
 
 export const useMissionStore = create<MissionUiState>()((set) => ({
@@ -96,6 +114,10 @@ export const useMissionStore = create<MissionUiState>()((set) => ({
   outcome: null,
   spotter: null,
   mark: null,
+  started: false,
+  mapOpen: false,
+  setStarted: () => set({ started: true }),
+  setMapOpen: (mapOpen) => set({ mapOpen }),
   prepare: (seed, description) => set({ seed, description }),
   begin: (seed, description) =>
     set({
@@ -107,6 +129,8 @@ export const useMissionStore = create<MissionUiState>()((set) => ({
       outcome: null,
       spotter: null,
       mark: null,
+      started: false,
+      mapOpen: false,
     }),
   setOutcome: (outcome) => set({ outcome }),
   setSpotter: (text, index) => set({ spotter: { text, index } }),

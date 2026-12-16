@@ -21,7 +21,7 @@ export function ClickToAim({ onAim }: ClickToAimProps) {
       >
         <span className="type-label text-ink-muted">Scope ready</span>
         <p className="text-ink-muted">
-          Move the mouse to look, scroll to zoom. Press Esc to release the cursor.
+          Move the mouse to look, scroll to zoom, E to mark, click to fire. Esc pauses.
         </p>
         <Button className="w-full" onClick={onAim} autoFocus>
           Click to aim
