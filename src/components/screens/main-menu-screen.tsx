@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Chip } from "@/components/ui/chip";
 import { ScopeRings } from "@/components/ui/scope-rings";
+import { SettingsDialog } from "@/components/ui/settings-dialog";
 import { StatBar } from "@/components/ui/stat-bar";
 import { DAILY_CHALLENGE } from "@/game/data/missions";
 import { useProfileSummary } from "@/game/store/use-profile-summary";
@@ -13,6 +15,7 @@ import { formatNumber } from "@/lib/format";
 export function MainMenuScreen() {
   const { level, rank, current, required } = useProfileSummary();
   const pct = required > 0 ? (current / required) * 100 : 100;
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen">
@@ -38,7 +41,11 @@ export function MainMenuScreen() {
             Training academy
             <Chip tone="muted">Soon</Chip>
           </Button>
+          <Button variant="ghost" onClick={() => setSettingsOpen(true)}>
+            Settings
+          </Button>
         </nav>
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </main>
 
       <aside className="relative flex-1 overflow-hidden bg-surface" aria-label="Operator status">

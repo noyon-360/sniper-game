@@ -8,16 +8,30 @@ import { SkillTree } from "@/components/ui/skill-tree";
 import { StatBar } from "@/components/ui/stat-bar";
 import { StatRow } from "@/components/ui/stat-row";
 import { getMission } from "@/game/data/missions";
-import { MOCK_RESULT } from "@/game/data/mock-results";
-import { SKILL_BRANCHES } from "@/game/data/progression";
+import { MAX_LEVEL, SKILL_BRANCHES } from "@/game/data/progression";
+import { useProfileStore } from "@/game/store/profile-store";
+import { levelProgress } from "@/game/systems/progression";
 import { formatCash, formatNumber } from "@/lib/format";
 import { FlowLayout } from "./flow-layout";
 
-/** Figma 07 Results and Level Up (9:208). Uses mock data until M7. */
+/** Figma 07 Results and Level Up (9:208), from the last mission played. */
 export function ResultsScreen() {
-  const r = MOCK_RESULT;
+  const r = useProfileStore((s) => s.lastResult);
+  const xp = useProfileStore((s) => s.xp);
+  if (!r) {
+    return (
+      <FlowLayout columns="grid-cols-1">
+        <Panel className="mx-auto mt-24 max-w-[480px] items-center text-center">
+          <h1 className="type-heading">No mission yet</h1>
+          <p className="text-ink-muted">Finish a mission to see your results here.</p>
+          <ButtonLink href="/play/area">Start mission</ButtonLink>
+        </Panel>
+      </FlowLayout>
+    );
+  }
   const mission = getMission(r.missionId);
   const leveledUp = r.levelAfter > r.levelBefore;
+  const progress = levelProgress(xp, MAX_LEVEL);
 
   return (
     <FlowLayout columns="grid-cols-[1fr_560px]">
@@ -55,14 +69,20 @@ export function ResultsScreen() {
       <Panel as="aside" aria-label="Rewards">
         <h2 className="type-heading text-accent">{leveledUp ? "LEVEL UP!" : "REWARDS"}</h2>
         <StatBar
-          label={leveledUp ? `LV ${r.levelBefore} to LV ${r.levelAfter}` : `LV ${r.levelBefore}`}
-          value={100}
-          display="MAX"
+          label={leveledUp ? `LV ${r.levelBefore} to LV ${r.levelAfter}` : `LV ${r.levelAfter}`}
+          value={progress.required > 0 ? (progress.current / progress.required) * 100 : 100}
+          display={
+            progress.required > 0
+              ? `${formatNumber(progress.current)} / ${formatNumber(progress.required)} XP`
+              : "MAX"
+          }
         />
         <div className="flex flex-wrap gap-2">
           <Chip>{`+${formatNumber(r.xpGained)} XP`}</Chip>
           {r.cashGained > 0 && <Chip>{`+${formatCash(r.cashGained)}`}</Chip>}
-          {r.skillPointsGained > 0 && <Chip>{`+${r.skillPointsGained} skill point`}</Chip>}
+          {r.skillPointsGained > 0 && (
+            <Chip>{`+${r.skillPointsGained} skill point${r.skillPointsGained === 1 ? "" : "s"}`}</Chip>
+          )}
           {r.unlocks.map((u) => (
             <Chip key={u}>{`New: ${u}`}</Chip>
           ))}
@@ -70,8 +90,8 @@ export function ResultsScreen() {
         <h3 className="type-label text-ink-muted">Skill tree</h3>
         <SkillTree branches={SKILL_BRANCHES} state={r.skillTree} />
         <div className="mt-auto flex flex-col gap-4">
-          <ButtonLink href="/play/area" className="w-full">
-            Next mission
+          <ButtonLink href="/play/briefing" className="w-full">
+            {r.success ? "Next mission" : "Try again"}
           </ButtonLink>
           <div className="grid grid-cols-2 gap-3">
             <ButtonLink href="/play/loadout" variant="secondary">

@@ -12,6 +12,7 @@ import { BASE_RIFLE_STATS } from "@/game/data/progression";
 import { TOOLS } from "@/game/data/tools";
 import type { PartSlot, RifleStatKey } from "@/game/data/types";
 import { useLoadoutStore } from "@/game/store/loadout-store";
+import { useProfileStore } from "@/game/store/profile-store";
 import { useProfileSummary } from "@/game/store/use-profile-summary";
 import { computeRifleStats, isPartUnlocked, modSummary } from "@/game/systems/loadout-stats";
 import { cn } from "@/lib/cn";
@@ -33,7 +34,8 @@ export function LoadoutScreen() {
   const tools = useLoadoutStore((s) => s.tools);
   const setPart = useLoadoutStore((s) => s.setPart);
   const toggleTool = useLoadoutStore((s) => s.toggleTool);
-  const { level } = useProfileSummary();
+  const { level, cash } = useProfileSummary();
+  const owned = useProfileStore((s) => s.ownedPartIds);
   const [slot, setSlot] = useState<PartSlot>("scope");
 
   const equipped = resolveParts(partIds);
@@ -100,17 +102,30 @@ export function LoadoutScreen() {
           {partsForSlot(slot).map((p) => {
             const isEquipped = equipped[slot].id === p.id;
             const unlocked = isPartUnlocked(p, level);
+            const isOwned = owned.includes(p.id);
+            const affordable = cash >= p.cost;
+            const status = isEquipped
+              ? "Equipped"
+              : isOwned
+                ? "Owned"
+                : `Buy ${formatCash(p.cost)}`;
+            const note = !unlocked
+              ? ` Unlocks at level ${p.unlockLevel}.`
+              : !isOwned && !affordable
+                ? ` Need ${formatCash(p.cost - cash)} more.`
+                : "";
             return (
               <ItemCard
                 key={p.id}
-                tag={`${p.tag} · ${isEquipped ? "Equipped" : formatCash(p.cost)}`}
+                tag={`${p.tag} · ${status}`}
                 title={p.name}
-                subtitle={
-                  unlocked ? p.description : `${p.description} Unlocks at level ${p.unlockLevel}.`
-                }
+                subtitle={`${p.description}${note}`}
                 selected={isEquipped}
-                locked={!unlocked}
-                onSelect={() => setPart(slot, p.id)}
+                locked={!unlocked || (!isOwned && !affordable)}
+                onSelect={() => {
+                  // Buying equips the part straight away.
+                  if (isOwned || useProfileStore.getState().buyPart(p.id)) setPart(slot, p.id);
+                }}
               />
             );
           })}

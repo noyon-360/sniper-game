@@ -31,11 +31,14 @@ export function MissionBanner({ outcome, onRetry }: MissionBannerProps) {
           {copy.title}
         </h2>
         <p className="text-ink-muted">{copy.body}</p>
+        <ButtonLink href="/play/results" className="w-full" autoFocus>
+          View results
+        </ButtonLink>
         <div className="flex w-full gap-3">
-          <Button className="flex-1" onClick={onRetry} autoFocus>
+          <Button variant="secondary" className="flex-1" onClick={onRetry}>
             Retry
           </Button>
-          <ButtonLink href="/play/briefing" variant="secondary" className="flex-1">
+          <ButtonLink href="/play/briefing" variant="ghost" className="flex-1">
             Briefing
           </ButtonLink>
         </div>

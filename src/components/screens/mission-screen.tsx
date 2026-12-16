@@ -25,9 +25,13 @@ import { WindCard } from "@/components/hud/wind-card";
 import { getArea } from "@/game/data/areas";
 import { getMission } from "@/game/data/missions";
 import { resolveParts } from "@/game/data/parts";
+import { SKILL_BRANCHES } from "@/game/data/progression";
 import { getLighting } from "@/game/data/scenes";
 import { useLoadoutStore } from "@/game/store/loadout-store";
 import { useMissionStore } from "@/game/store/mission-store";
+import { useProfileStore } from "@/game/store/profile-store";
+import { buildMissionResult } from "@/game/systems/results";
+import { computeScore } from "@/game/systems/scoring";
 import { useSelectionStore } from "@/game/store/selection-store";
 import { zoomSteps } from "@/game/systems/scope";
 import { generateCrowd } from "@/game/systems/target";
@@ -55,6 +59,7 @@ export function MissionScreen() {
   const description = useMissionStore((s) => s.description);
   const locked = useMissionStore((s) => s.pointerLocked);
   const outcome = useMissionStore((s) => s.outcome);
+  const report = useMissionStore((s) => s.report);
   const spotter = useMissionStore((s) => s.spotter);
   const mark = useMissionStore((s) => s.mark);
   const started = useMissionStore((s) => s.started);
@@ -104,6 +109,33 @@ export function MissionScreen() {
     // requestPointerLock may reject (e.g. re-locking too soon after Esc); the overlay stays up.
     void Promise.resolve(rootRef.current?.requestPointerLock()).catch(() => {});
   }, []);
+
+  // Apply rewards exactly once per finished mission.
+  const recorded = useRef<object | null>(null);
+  useEffect(() => {
+    if (!report || recorded.current === report) return;
+    recorded.current = report;
+    const profile = useProfileStore.getState();
+    const m = getMission(missionId);
+    const score = computeScore({
+      success: report.outcome.status === "success",
+      reward: m.reward,
+      detection: report.detection,
+      markedCorrect: report.outcome.markedCorrect,
+      timeUsedS: report.timeUsedS,
+      firstShotHit: report.outcome.firstShotHit === true,
+    });
+    profile.recordResult(
+      buildMissionResult({
+        mission: m,
+        report,
+        score,
+        xpBefore: profile.xp,
+        skillPointsSpent: profile.skillPointsSpent,
+        branches: SKILL_BRANCHES,
+      }),
+    );
+  }, [report, missionId]);
 
   const retry = useCallback(() => start(parseSeed(null)), [start]);
 

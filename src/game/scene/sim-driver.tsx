@@ -141,7 +141,13 @@ export function SimDriver({ simRef, params, heightAt, holdTable, tools, spotter 
     const o = sim.outcome;
     if (!revealed.current && o.status !== "active" && o.revealAt !== null && sim.t >= o.revealAt) {
       revealed.current = true;
-      store.setOutcome(o);
+      store.setOutcome(o, {
+        outcome: o,
+        detection: sim.detection.level,
+        timeUsedS: Math.min(sim.t, params.timeLimitS),
+        shots: sim.shots,
+        targetId: sim.targetId,
+      });
       if (document.pointerLockElement) document.exitPointerLock();
     }
 

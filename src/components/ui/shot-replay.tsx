@@ -3,12 +3,14 @@ import type { MissionResult } from "@/game/data/types";
 const X0 = 40;
 const X1 = 565;
 const Y = 59;
-/** Vertical exaggeration so the (tiny) drop arc is visible. */
-const Y_SCALE = 30;
+/** Tallest arc drawn, in viewBox units: the real arc (tens of cm over 300 m) is exaggerated to fit. */
+const ARC_HEIGHT = 40;
 
 /** Side view of the bullet path (Figma "Replay Preview" 9:252). */
 export function ShotReplay({ replay }: { replay: MissionResult["replay"] }) {
-  const points = replay.path.map((p) => `${X0 + p.x * (X1 - X0)},${Y - p.y * Y_SCALE}`).join(" ");
+  const maxY = Math.max(0.05, ...replay.path.map((p) => Math.abs(p.y)));
+  const yScale = ARC_HEIGHT / maxY;
+  const points = replay.path.map((p) => `${X0 + p.x * (X1 - X0)},${Y - p.y * yScale}`).join(" ");
   return (
     <div className="h-[120px] overflow-hidden rounded-md bg-raised">
       <svg

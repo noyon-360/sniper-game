@@ -78,8 +78,19 @@ export interface MissionSim {
   markedId: string | null;
   lastMark: { result: MarkResult; t: number } | null;
   detection: DetectionState;
+  /** Every round fired, for the results screen and replay. */
+  shots: ShotRecord[];
   /** Current scope magnification (fed from the UI store each frame). */
   zoom: number;
+}
+
+export interface ShotRecord {
+  path: [number, number, number][];
+  distanceM: number;
+  flightTimeS: number;
+  dropMil: number;
+  driftMil: number;
+  hit: ShotResult["hit"];
 }
 
 /** Per-mission constants the sim needs each step. */
@@ -127,6 +138,7 @@ export function createMissionSim(init: MissionSimInit): MissionSim {
     markedId: null,
     lastMark: null,
     detection: INITIAL_DETECTION,
+    shots: [],
     zoom: 1,
   };
 }
@@ -272,5 +284,14 @@ export function fireShot(
       };
     }
   }
-  return { index, aimDir, result, metrics: shotMetrics(sim.eye, aimDir, result.end), effect };
+  const metrics = shotMetrics(sim.eye, aimDir, result.end);
+  sim.shots.push({
+    path: result.path,
+    distanceM: result.distance,
+    flightTimeS: result.flightTime,
+    dropMil: metrics.dropMil,
+    driftMil: metrics.driftMil,
+    hit: result.hit,
+  });
+  return { index, aimDir, result, metrics, effect };
 }
