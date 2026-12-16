@@ -47,7 +47,9 @@ src/game/physics/   Ballistics and wind (pure TS, fixed 1/240 s step)
 src/game/systems/   Crowd, target, aim, shooting, detection, scoring, results, mission sim (pure TS)
 src/game/scene/     React Three Fiber scene: terrain, trees, crowd, camera rig, sim driver
 src/game/store/     zustand stores; profile, loadout, selection and settings persist to localStorage
+src/game/assets/    Asset registry: which model or primitive each 3D thing uses
 src/lib/            Seeded RNG, audio, small hooks and utils
+public/models/      GLB models (civilian.glb comes from scripts/build-npc-model.mjs)
 ```
 
 Key rules (see `.claude/CLAUDE.md` for the full list):
@@ -56,6 +58,7 @@ Key rules (see `.claude/CLAUDE.md` for the full list):
 - **React renders, it doesn't simulate.** `SimDriver` steps the sim inside `useFrame` and pushes a HUD snapshot to the mission store 15 times a second. Nothing calls `setState` every frame.
 - **Everything random is seeded** (crowd, target, wind), so a seed reproduces a mission exactly.
 - **The 3D bundle is client-only** and loads only on `/play/mission` (via `next/dynamic` with `ssr: false`), so menu pages stay small.
+- **Assets go through `src/game/assets/registry.ts`.** The crowd draws rigged GLB characters on "High" quality and instanced placeholders on "Low", while loading, or if the model fails to load. See `docs/ASSETS.md` to swap in a CC0 character pack.
 - **Design tokens** live in `src/app/globals.css` (`@theme`). Components use token classes (`bg-surface`, `text-ink-muted`, `border-line`…), never raw hex values. 3D material colours live in data files.
 
 ## Adding content

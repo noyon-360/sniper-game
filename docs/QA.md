@@ -46,7 +46,8 @@ Run on desktop Chrome against a production build (`npm run build && npm start`).
 
 ## Performance (quality "Low")
 
-- [ ] On a low-end laptop, set Pause → Settings → Quality "Low": no shadows, half snow, lower pixel ratio
+- [ ] On a low-end laptop, set Pause → Settings → Quality "Low": half snow, lower pixel ratio, placeholder (capsule) crowd
+- [ ] Quality "High": rigged people walk with swinging arms and legs; fleeing NPCs run; downed NPCs fall and grey out
 - [ ] Mid-range laptop at 1080p, quality "High": ~60 FPS with 40 NPCs (`?debug` shows FPS)
 - [ ] Menu routes do not load the Three.js bundle (DevTools → Network on `/`)
 

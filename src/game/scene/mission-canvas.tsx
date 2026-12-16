@@ -189,7 +189,11 @@ export default function MissionCanvas({
       />
       <Trees trees={world.trees} />
       <Props layout={layout} heightAt={world.heightAt} />
-      <CrowdView simRef={simRef} appearances={generated.appearances} />
+      <CrowdView
+        simRef={simRef}
+        appearances={generated.appearances}
+        detailed={quality === "high"}
+      />
       <Snow
         count={quality === "high" ? layout.snow.count : Math.round(layout.snow.count / 2)}
         center={world.snowCenter}
