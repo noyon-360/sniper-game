@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { formatCash } from "@/lib/format";
 
 export type FlowStep = "area" | "operator" | "loadout" | "briefing";
 
@@ -9,12 +10,6 @@ const STEPS: { id: FlowStep; label: string }[] = [
   { id: "loadout", label: "03 Loadout" },
   { id: "briefing", label: "04 Briefing" },
 ];
-
-const cashFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 
 export interface TopBarProps {
   /** Current step of the mission setup flow; omit to hide the step indicator (e.g. results). */
@@ -49,7 +44,7 @@ export function TopBar({ step, level, cash }: TopBarProps) {
         </nav>
       )}
       <p className="ml-auto type-mono whitespace-pre text-ink">
-        {`LV ${level}  ·  ${cashFormat.format(cash)}`}
+        {`LV ${level}  ·  ${formatCash(cash)}`}
       </p>
     </header>
   );
