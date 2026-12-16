@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { TargetCard } from "@/components/hud/target-card";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Chip } from "@/components/ui/chip";
 import { Panel } from "@/components/ui/panel";
@@ -12,9 +14,12 @@ import { resolveParts } from "@/game/data/parts";
 import { getTool } from "@/game/data/tools";
 import type { Mission } from "@/game/data/types";
 import { useLoadoutStore } from "@/game/store/loadout-store";
+import { useMissionStore } from "@/game/store/mission-store";
 import { useSelectionStore } from "@/game/store/selection-store";
+import { generateCrowd } from "@/game/systems/target";
 import { cn } from "@/lib/cn";
 import { formatCash } from "@/lib/format";
+import { parseSeed } from "@/lib/random";
 import { FlowLayout } from "./flow-layout";
 
 const OBJECTIVE_STYLE: Record<
@@ -34,8 +39,18 @@ export function BriefingScreen() {
   const operatorId = useSelectionStore((s) => s.operatorId);
   const partIds = useLoadoutStore((s) => s.parts);
   const toolIds = useLoadoutStore((s) => s.tools);
+  const description = useMissionStore((s) => s.description);
 
   const mission = getMission(missionId);
+
+  // Pick this run's seed now so the briefing can describe the target.
+  useEffect(() => {
+    const seed = parseSeed(null);
+    useMissionStore
+      .getState()
+      .prepare(seed, generateCrowd(seed, getMission(missionId).crowdSize).description);
+  }, [missionId]);
+
   const area = getArea(areaId);
   const op = getOperator(operatorId);
   const parts = resolveParts(partIds);
@@ -133,6 +148,7 @@ export function BriefingScreen() {
         </div>
         <h3 className="type-label text-ink-muted">Loadout</h3>
         <p>{loadoutSummary}</p>
+        {description && <TargetCard description={description} className="bg-raised" />}
         <div className="mt-auto flex flex-col gap-4">
           <ButtonLink href="/play/mission" className="w-full">
             Start mission

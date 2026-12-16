@@ -9,7 +9,7 @@ export function FpsReadout() {
   return (
     <p
       className={cn(
-        "pointer-events-none absolute top-4 left-4 rounded-sm bg-surface px-2 py-1 type-mono",
+        "pointer-events-none absolute top-2 right-2 rounded-sm bg-surface px-2 py-1 type-mono",
         fps >= 55 ? "text-success" : fps >= 40 ? "text-accent" : "text-danger",
       )}
     >

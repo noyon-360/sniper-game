@@ -11,13 +11,11 @@ import {
   type MeshBasicMaterial,
 } from "three";
 import { SCENE_COLORS } from "@/game/data/scenes";
-import { shotMetrics, simulateShot, type Vec3 } from "@/game/physics/ballistics";
+import type { Vec3 } from "@/game/physics/ballistics";
 import { useMissionStore, type ShotSummary } from "@/game/store/mission-store";
-import { consumeFire, viewAngles, type MissionSim } from "@/game/systems/mission-sim";
-import { forwardFromAngles } from "@/game/systems/scope";
-import { applyDispersion, type BallisticProfile } from "@/game/systems/shooting";
+import { fireShot, type MissionSim } from "@/game/systems/mission-sim";
+import type { BallisticProfile } from "@/game/systems/shooting";
 import { playShot } from "@/lib/audio";
-import { createRng } from "@/lib/random";
 
 export interface ShooterProps {
   simRef: RefObject<MissionSim>;
@@ -41,8 +39,9 @@ const PUFF_GROW_S = 0.3;
 const PUFF_FADE_S = 1.6;
 
 /**
- * Turns queued trigger pulls into simulated shots: runs `simulateShot`, plays
- * the report, animates a tracer, marks the impact, and (debug) draws the path.
+ * Turns queued trigger pulls into shots (`fireShot` runs the ballistics and
+ * mission rules), plays the report, animates a tracer, marks ground impacts,
+ * and (debug) draws the path.
  */
 export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
   const tracer = useRef<Mesh>(null);
@@ -72,27 +71,11 @@ export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
     const sim = simRef.current;
     const now = state.clock.elapsedTime;
 
-    // Aim direction is read before consumeFire adds recoil.
-    const aimDir = forwardFromAngles(viewAngles(sim));
-    const shotIndex = consumeFire(sim);
-    if (shotIndex !== null) {
-      const dir = applyDispersion(
-        aimDir,
-        ballistics.dispersionRad,
-        createRng((sim.seed + 7919 * (shotIndex + 1)) >>> 0),
-      );
-      const w = sim.windNow;
-      const result = simulateShot({
-        origin: eye,
-        direction: dir,
-        muzzleVelocity: ballistics.muzzleVelocity,
-        dragK: ballistics.dragK,
-        wind: [w.x * ballistics.windGain, 0, w.z * ballistics.windGain],
-        heightAt,
-      });
-      const m = shotMetrics(eye, aimDir, result.end);
+    const shot = fireShot(sim, ballistics, heightAt);
+    if (shot) {
+      const { result, metrics: m } = shot;
       const summary: ShotSummary = {
-        index: shotIndex,
+        index: shot.index,
         distanceM: result.distance,
         flightTimeS: result.flightTime,
         dropM: m.dropM,
@@ -113,7 +96,8 @@ export function Shooter({ simRef, eye, ballistics, heightAt }: ShooterProps) {
         pathDt: result.pathDt,
         flightTime: result.flightTime,
         start: now,
-        impact: result.hit ? result.end : null,
+        // Bloodless: only ground impacts get a snow puff and mark.
+        impact: result.hit?.kind === "terrain" ? result.end : null,
       };
       if (pathLine.current) {
         const old = pathLine.current.geometry;

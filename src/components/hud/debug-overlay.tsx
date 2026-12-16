@@ -37,7 +37,7 @@ export function DebugOverlay() {
   return (
     <section
       aria-label="Ballistics debug"
-      className="pointer-events-none absolute top-14 left-4 flex flex-col gap-1 rounded-md border border-line bg-surface/90 p-3"
+      className="pointer-events-none absolute top-[130px] left-10 flex flex-col gap-1 rounded-md border border-line bg-surface/90 p-3"
     >
       <h2 className="type-label text-accent">Debug · ` to hide</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 type-mono text-ink">

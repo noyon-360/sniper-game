@@ -123,3 +123,13 @@
     }
   }
 }
+
+@keyframes toast-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

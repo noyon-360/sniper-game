@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { HitZone } from "@/game/physics/ballistics";
+import type { MarkResult, MissionOutcome } from "@/game/systems/mission-rules";
+import type { TargetDescription } from "@/game/systems/target";
 import { stepZoomIndex } from "@/game/systems/scope";
 import { AMMO_PER_MISSION } from "@/lib/constants";
 
@@ -46,7 +48,19 @@ export interface MissionUiState {
   hud: HudSample;
   lastShot: ShotSummary | null;
   debugOverlay: boolean;
-  begin: (seed: number) => void;
+  /** Target description for this seed (briefing + target card). */
+  description: TargetDescription | null;
+  /** Outcome once revealed (the bullet has landed); null while active. */
+  outcome: MissionOutcome | null;
+  spotter: { text: string; index: number } | null;
+  /** Latest mark attempt; `n` increments so the toast re-triggers. */
+  mark: { result: MarkResult; n: number } | null;
+  /** Pick a seed before the mission (briefing) so the target can be described. */
+  prepare: (seed: number, description: TargetDescription) => void;
+  begin: (seed: number, description: TargetDescription) => void;
+  setOutcome: (outcome: MissionOutcome) => void;
+  setSpotter: (text: string, index: number) => void;
+  setMark: (result: MarkResult) => void;
   setPointerLocked: (locked: boolean) => void;
   setZoomSteps: (steps: number[]) => void;
   stepZoom: (direction: 1 | -1) => void;
@@ -78,7 +92,25 @@ export const useMissionStore = create<MissionUiState>()((set) => ({
   hud: INITIAL_HUD,
   lastShot: null,
   debugOverlay: false,
-  begin: (seed) => set({ seed, ammo: AMMO_PER_MISSION, lastShot: null, hud: INITIAL_HUD }),
+  description: null,
+  outcome: null,
+  spotter: null,
+  mark: null,
+  prepare: (seed, description) => set({ seed, description }),
+  begin: (seed, description) =>
+    set({
+      seed,
+      description,
+      ammo: AMMO_PER_MISSION,
+      lastShot: null,
+      hud: INITIAL_HUD,
+      outcome: null,
+      spotter: null,
+      mark: null,
+    }),
+  setOutcome: (outcome) => set({ outcome }),
+  setSpotter: (text, index) => set({ spotter: { text, index } }),
+  setMark: (result) => set((s) => ({ mark: { result, n: (s.mark?.n ?? 0) + 1 } })),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
   setZoomSteps: (zoomSteps) => set({ zoomSteps, zoomIndex: zoomSteps.length - 1 }),
   stepZoom: (direction) =>

@@ -22,7 +22,12 @@ const profile = aimProfile({
 describe("mission sim", () => {
   it("is reproducible for a seed", () => {
     const run = () => {
-      const s = createMissionSim(9, 6, { yaw: 0, pitch: 0 });
+      const s = createMissionSim({
+        seed: 9,
+        baseWindMps: 6,
+        look: { yaw: 0, pitch: 0 },
+        eye: [0, 40, 0],
+      });
       for (let i = 0; i < 300; i++) stepMissionSim(s, 1 / 60, profile);
       return { wind: s.windNow, offset: s.offset };
     };
@@ -30,7 +35,12 @@ describe("mission sim", () => {
   });
 
   it("fires at most once per bolt cycle and runs out of ammo", () => {
-    const s = createMissionSim(1, 6, { yaw: 0, pitch: 0 });
+    const s = createMissionSim({
+      seed: 1,
+      baseWindMps: 6,
+      look: { yaw: 0, pitch: 0 },
+      eye: [0, 40, 0],
+    });
     let fired = 0;
     for (let i = 0; i < 60 * 20; i++) {
       queueFire(s);
@@ -44,7 +54,12 @@ describe("mission sim", () => {
 
   it("holding breath shrinks the reticle offset", () => {
     const wander = (hold: boolean) => {
-      const s = createMissionSim(3, 6, { yaw: 0, pitch: 0 });
+      const s = createMissionSim({
+        seed: 3,
+        baseWindMps: 6,
+        look: { yaw: 0, pitch: 0 },
+        eye: [0, 40, 0],
+      });
       setHoldInput(s, hold);
       let max = 0;
       for (let i = 0; i < 180; i++) {
