@@ -87,7 +87,7 @@ export const PARTS: readonly Part[] = [
     description: "Much quieter shots at a small cost to range.",
     cost: 900,
     unlockLevel: 1,
-    mods: { noise: -25, range: -5 },
+    mods: { noise: -25, range: -5, suppressed: true },
   },
   {
     id: "stock-standard",

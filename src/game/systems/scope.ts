@@ -54,3 +54,20 @@ export function applyLook(
   const pitch = Math.min(limits.pitchMax, Math.max(limits.pitchMin, angles.pitch - dy * k));
   return { yaw, pitch };
 }
+
+/** Yaw/pitch that point the camera (looking down −Z at rest) from `eye` toward `target`. */
+export function aimAnglesTo(
+  eye: readonly [number, number, number],
+  target: readonly [number, number, number],
+): LookAngles {
+  const dx = target[0] - eye[0];
+  const dy = target[1] - eye[1];
+  const dz = target[2] - eye[2];
+  return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
+
+/** Unit forward vector for YXZ yaw/pitch (inverse of aimAnglesTo). */
+export function forwardFromAngles(a: LookAngles): [number, number, number] {
+  const c = Math.cos(a.pitch);
+  return [-Math.sin(a.yaw) * c, Math.sin(a.pitch), -Math.cos(a.yaw) * c];
+}

@@ -16,6 +16,8 @@ export interface StatBarProps {
   /** Text shown on the right; defaults to the rounded value (e.g. "Medium", "4.2 s"). */
   display?: string;
   tone?: StatBarTone;
+  /** Skip the fill transition (for values that update many times a second). */
+  instant?: boolean;
   className?: string;
 }
 
@@ -23,7 +25,14 @@ export interface StatBarProps {
  * Figma: StatBar (5:342). The fill animates via a scaleX transform (GPU-only,
  * cheap enough for HUD use); global reduced-motion CSS disables the transition.
  */
-export function StatBar({ label, value, display, tone = "accent", className }: StatBarProps) {
+export function StatBar({
+  label,
+  value,
+  display,
+  tone = "accent",
+  instant = false,
+  className,
+}: StatBarProps) {
   const pct = Math.min(100, Math.max(0, value));
   return (
     <div
@@ -42,7 +51,8 @@ export function StatBar({ label, value, display, tone = "accent", className }: S
       <div className="h-1.5 w-full overflow-hidden rounded-[3px] bg-raised">
         <div
           className={cn(
-            "h-full w-full origin-left transition-transform duration-500 ease-out",
+            "h-full w-full origin-left",
+            !instant && "transition-transform duration-500 ease-out",
             fillTones[tone],
           )}
           style={{ transform: `scaleX(${pct / 100})` }}

@@ -74,7 +74,12 @@ export interface Operator {
   background: string;
   locked: boolean;
   attributes: OperatorAttributes;
-  passive: { name: string; description: string };
+  passive: {
+    name: string;
+    description: string;
+    /** Steadiness multiplier bonus in cold areas (coldEffect ≥ 0.5), e.g. 0.15 = +15%. */
+    coldSteadinessBonus?: number;
+  };
   perks: string[];
 }
 
@@ -94,6 +99,8 @@ export interface StatMods {
   muzzleVelocityMul?: number;
   dragMul?: number;
   windSensitivityMul?: number;
+  /** Muzzle device that suppresses the shot (quieter report, lower detection). */
+  suppressed?: boolean;
 }
 
 export interface Part {

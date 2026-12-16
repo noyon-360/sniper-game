@@ -1,16 +1,17 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BufferAttribute, BufferGeometry, type Points } from "three";
+import type { MissionSim } from "@/game/systems/mission-sim";
 import { createRng } from "@/lib/random";
 
 export interface SnowProps {
   count: number;
   center: readonly [number, number, number];
   box: { x: number; y: number; z: number };
-  /** World-space wind velocity in m/s; flakes drift with it. */
-  wind: readonly [number, number, number];
+  /** Flakes drift with the sim's live wind — the same vector the ballistics use. */
+  simRef: RefObject<MissionSim>;
   color: string;
 }
 
@@ -18,7 +19,7 @@ export interface SnowProps {
  * Snowfall around the target area. Placed where the scope looks, so flakes
  * read at distance; they drift with the same wind vector the ballistics use.
  */
-export function Snow({ count, center, box, wind, color }: SnowProps) {
+export function Snow({ count, center, box, simRef, color }: SnowProps) {
   const { geometry, fall } = useMemo(() => {
     const rng = createRng(99);
     const positions = new Float32Array(count * 3);
@@ -44,13 +45,14 @@ export function Snow({ count, center, box, wind, color }: SnowProps) {
     // Mutate through the ref: the buffer is updated in place every frame.
     const attr = points.current.geometry.attributes.position as BufferAttribute;
     const p = attr.array as Float32Array;
+    const { x: wx, z: wz } = simRef.current.windNow;
     const [minX, maxX] = [center[0] - box.x / 2, center[0] + box.x / 2];
     const [minZ, maxZ] = [center[2] - box.z / 2, center[2] + box.z / 2];
     for (let i = 0; i < count; i++) {
       const o = i * 3;
-      p[o] += wind[0] * dt;
-      p[o + 1] += (wind[1] - fall[i]) * dt;
-      p[o + 2] += wind[2] * dt;
+      p[o] += wx * dt;
+      p[o + 1] -= fall[i] * dt;
+      p[o + 2] += wz * dt;
       // Wrap around the box so the density stays constant.
       if (p[o] > maxX) p[o] -= box.x;
       else if (p[o] < minX) p[o] += box.x;

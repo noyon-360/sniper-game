@@ -159,4 +159,8 @@ export const SCENE_COLORS = {
   cabinRoof: "#dfe5e9",
   stone: "#7d8489",
   road: "#9aa2a6",
+  tracer: "#ffd38a",
+  impactPuff: "#eef2f4",
+  impactMark: "#6f767b",
+  debugPath: "#ff5a5f",
 } as const;

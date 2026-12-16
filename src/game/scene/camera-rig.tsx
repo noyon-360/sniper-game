@@ -1,47 +1,38 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { PerspectiveCamera } from "three";
 import { currentZoom, useMissionStore } from "@/game/store/mission-store";
-import { applyLook, fovForZoom, type LookAngles, type LookLimits } from "@/game/systems/scope";
-import { LOOK_SENSITIVITY, PITCH_MAX_DEG, PITCH_MIN_DEG, YAW_LIMIT_DEG } from "@/lib/constants";
+import { setLook, viewAngles, type MissionSim } from "@/game/systems/mission-sim";
+import { applyLook, fovForZoom, type LookLimits } from "@/game/systems/scope";
+import { LOOK_SENSITIVITY } from "@/lib/constants";
 
-const DEG = Math.PI / 180;
 /** Accumulated wheel delta needed for one zoom stop (smooths trackpads). */
 const WHEEL_STEP = 60;
 
 export interface CameraRigProps {
+  simRef: RefObject<MissionSim>;
   eye: readonly [number, number, number];
-  /** Initial aim point; look limits are centred on this direction. */
-  target: readonly [number, number, number];
+  limits: LookLimits;
 }
 
 /**
  * First-person scope camera. Mouse look while pointer-locked, wheel zoom.
- * Angles live in a ref and are applied in useFrame — no React state per frame.
+ * Look, sway and recoil come from the sim ref and are applied in useFrame —
+ * no React state per frame.
  */
-export function CameraRig({ eye, target }: CameraRigProps) {
-  const { initial, limits } = useMemo(() => {
-    const dx = target[0] - eye[0];
-    const dy = target[1] - eye[1];
-    const dz = target[2] - eye[2];
-    const yaw = Math.atan2(-dx, -dz);
-    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    const l: LookLimits = {
-      yawCenter: yaw,
-      yawRange: YAW_LIMIT_DEG * DEG,
-      pitchMin: PITCH_MIN_DEG * DEG,
-      pitchMax: PITCH_MAX_DEG * DEG,
-    };
-    return { initial: { yaw, pitch } as LookAngles, limits: l };
-  }, [eye, target]);
-
-  const angles = useRef<LookAngles>(initial);
+export function CameraRig({ simRef, eye, limits }: CameraRigProps) {
+  // Reduced motion: keep the recoil kick small.
+  const recoilScale = useRef(1);
 
   useEffect(() => {
-    angles.current = initial;
-  }, [initial]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => (recoilScale.current = mq.matches ? 0.3 : 1);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     const { setPointerLocked, stepZoom } = useMissionStore.getState();
@@ -50,15 +41,9 @@ export function CameraRig({ eye, target }: CameraRigProps) {
     const onLockChange = () => setPointerLocked(document.pointerLockElement !== null);
     const onMove = (e: MouseEvent) => {
       if (!document.pointerLockElement) return;
+      const sim = simRef.current;
       const zoom = currentZoom(useMissionStore.getState());
-      angles.current = applyLook(
-        angles.current,
-        e.movementX,
-        e.movementY,
-        LOOK_SENSITIVITY,
-        zoom,
-        limits,
-      );
+      setLook(sim, applyLook(sim.look, e.movementX, e.movementY, LOOK_SENSITIVITY, zoom, limits));
     };
     const onWheel = (e: WheelEvent) => {
       if (!document.pointerLockElement) return;
@@ -78,14 +63,16 @@ export function CameraRig({ eye, target }: CameraRigProps) {
       document.removeEventListener("mousemove", onMove);
       window.removeEventListener("wheel", onWheel);
     };
-  }, [limits]);
+  }, [limits, simRef]);
 
   useFrame((state, delta) => {
     // The camera is reached through the frame state (not a hook value) because
     // it is mutated every frame.
     const camera = state.camera as PerspectiveCamera;
+    const sim = simRef.current;
+    const view = viewAngles(sim);
     camera.position.set(eye[0], eye[1], eye[2]);
-    camera.rotation.set(angles.current.pitch, angles.current.yaw, 0, "YXZ");
+    camera.rotation.set(view.pitch + sim.recoil * recoilScale.current, view.yaw, 0, "YXZ");
     const targetFov = fovForZoom(currentZoom(useMissionStore.getState()));
     const diff = targetFov - camera.fov;
     if (Math.abs(diff) > 1e-3) {

@@ -54,3 +54,10 @@ export function parseSeed(raw: string | null | undefined): number {
   const n = raw == null ? NaN : Number.parseInt(raw, 10);
   return Number.isFinite(n) ? n >>> 0 : Math.floor(Math.random() * 2 ** 32);
 }
+
+/** Standard normal sample (Box–Muller) from a seeded RNG. */
+export function gaussian(rng: Rng): number {
+  const u = Math.max(rng.next(), 1e-12);
+  const v = rng.next();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}

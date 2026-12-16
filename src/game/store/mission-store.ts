@@ -1,33 +1,92 @@
 import { create } from "zustand";
+import type { HitZone } from "@/game/physics/ballistics";
 import { stepZoomIndex } from "@/game/systems/scope";
+import { AMMO_PER_MISSION } from "@/lib/constants";
+
+/** Summary of the last shot for the HUD/debug overlay (event-driven). */
+export interface ShotSummary {
+  index: number;
+  distanceM: number;
+  flightTimeS: number;
+  dropM: number;
+  dropMil: number;
+  driftM: number;
+  driftMil: number;
+  muzzleVelocity: number;
+  hit: "terrain" | "none" | { id: string; zone: HitZone };
+}
+
+/** Throttled (≤ HUD_HZ) snapshot of fast-changing sim values. */
+export interface HudSample {
+  breath: number;
+  breathHoldS: number;
+  breathPenalty: boolean;
+  holding: boolean;
+  heartRate: number;
+  windSpeed: number;
+  windX: number;
+  windZ: number;
+  gusting: boolean;
+}
 
 /**
- * Transient in-mission UI state (not persisted). Only event-driven values live
- * here — pointer lock, zoom stop, a throttled FPS sample. Per-frame values
- * (camera angles, sway) stay in refs inside the scene.
+ * Transient in-mission UI state (not persisted). Per-frame values (camera
+ * angles, sway) stay in the scene's sim ref; this store gets event-driven
+ * values plus a throttled HUD sample.
  */
 export interface MissionUiState {
+  /** Mission seed; null until the screen has read `?seed=` (client only). */
+  seed: number | null;
   pointerLocked: boolean;
   zoomSteps: number[];
   zoomIndex: number;
   /** Sampled ~2×/s for the debug readout. */
   fps: number;
+  ammo: number;
+  hud: HudSample;
+  lastShot: ShotSummary | null;
+  debugOverlay: boolean;
+  begin: (seed: number) => void;
   setPointerLocked: (locked: boolean) => void;
   setZoomSteps: (steps: number[]) => void;
   stepZoom: (direction: 1 | -1) => void;
   setFps: (fps: number) => void;
+  setHud: (hud: HudSample) => void;
+  recordShot: (shot: ShotSummary, ammoLeft: number) => void;
+  toggleDebugOverlay: () => void;
 }
 
+const INITIAL_HUD: HudSample = {
+  breath: 1,
+  breathHoldS: 0,
+  breathPenalty: false,
+  holding: false,
+  heartRate: 70,
+  windSpeed: 0,
+  windX: 0,
+  windZ: 0,
+  gusting: false,
+};
+
 export const useMissionStore = create<MissionUiState>()((set) => ({
+  seed: null,
   pointerLocked: false,
   zoomSteps: [1],
   zoomIndex: 0,
   fps: 0,
+  ammo: AMMO_PER_MISSION,
+  hud: INITIAL_HUD,
+  lastShot: null,
+  debugOverlay: false,
+  begin: (seed) => set({ seed, ammo: AMMO_PER_MISSION, lastShot: null, hud: INITIAL_HUD }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
   setZoomSteps: (zoomSteps) => set({ zoomSteps, zoomIndex: zoomSteps.length - 1 }),
   stepZoom: (direction) =>
     set((s) => ({ zoomIndex: stepZoomIndex(s.zoomIndex, direction, s.zoomSteps.length) })),
   setFps: (fps) => set({ fps }),
+  setHud: (hud) => set({ hud }),
+  recordShot: (lastShot, ammo) => set({ lastShot, ammo }),
+  toggleDebugOverlay: () => set((s) => ({ debugOverlay: !s.debugOverlay })),
 }));
 
 export const currentZoom = (s: Pick<MissionUiState, "zoomSteps" | "zoomIndex">): number =>

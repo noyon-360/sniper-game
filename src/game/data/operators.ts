@@ -14,6 +14,7 @@ export const OPERATORS: readonly Operator[] = [
     passive: {
       name: "Cold Blood",
       description: "No breath vapour, +15% steadiness in snow and cold areas.",
+      coldSteadinessBonus: 0.15,
     },
     perks: ["Cold Blood", "Footprint masking", "Snow camo +10%"],
   },
