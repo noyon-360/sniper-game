@@ -16,6 +16,9 @@ import { ObjectiveBar } from "@/components/hud/objective-bar";
 import { PauseMenu } from "@/components/hud/pause-menu";
 import { RangeCard } from "@/components/hud/range-card";
 import { MissionBanner } from "@/components/hud/mission-banner";
+import { MissionLoading } from "@/components/hud/mission-loading";
+import { MissionNotice } from "@/components/hud/mission-notice";
+import { SceneErrorBoundary } from "@/components/hud/scene-error-boundary";
 import { OperatorCard } from "@/components/hud/operator-card";
 import { ScopeOverlay } from "@/components/hud/scope-overlay";
 import { SpotterCallout } from "@/components/hud/spotter-callout";
@@ -37,14 +40,11 @@ import { zoomSteps } from "@/game/systems/scope";
 import { generateCrowd } from "@/game/systems/target";
 import { parseSeed } from "@/lib/random";
 import { useQueryFlag } from "@/lib/use-query-flag";
+import { useWebGLSupport } from "@/lib/use-webgl-support";
 
 const MissionCanvas = dynamic(() => import("@/game/scene/mission-canvas"), {
   ssr: false,
-  loading: () => (
-    <div className="absolute inset-0 flex items-center justify-center">
-      <p className="type-label text-ink-muted">Loading area…</p>
-    </div>
-  ),
+  loading: () => <MissionLoading />,
 });
 
 /** Figma 06 In-Game Scope HUD (8:197). */
@@ -65,6 +65,7 @@ export function MissionScreen() {
   const started = useMissionStore((s) => s.started);
   const mapOpen = useMissionStore((s) => s.mapOpen);
   const debug = useQueryFlag("debug");
+  const webgl = useWebGLSupport();
   const rootRef = useRef<HTMLDivElement>(null);
   const hasSpotter = tools.includes("spotter-scope");
   const mission = getMission(missionId);
@@ -139,20 +140,34 @@ export function MissionScreen() {
 
   const retry = useCallback(() => start(parseSeed(null)), [start]);
 
+  if (webgl === null) return <MissionLoading />;
+  if (!webgl) {
+    return (
+      <MissionNotice title="3D not available">
+        <p>
+          This game needs WebGL, which your browser or device has turned off or does not support.
+        </p>
+        <p>Try an up-to-date Chrome, Edge or Firefox with hardware acceleration enabled.</p>
+      </MissionNotice>
+    );
+  }
+
   return (
     <div ref={rootRef} className="fixed inset-0 overflow-hidden bg-canvas select-none">
       {seed !== null && (
-        <MissionCanvas
-          key={seed}
-          areaId={areaId}
-          timeOfDay={timeOfDay}
-          missionId={missionId}
-          seed={seed}
-          toolIds={tools}
-          operatorId={operatorId}
-          partIds={parts}
-          debug={debug}
-        />
+        <SceneErrorBoundary>
+          <MissionCanvas
+            key={seed}
+            areaId={areaId}
+            timeOfDay={timeOfDay}
+            missionId={missionId}
+            seed={seed}
+            toolIds={tools}
+            operatorId={operatorId}
+            partIds={parts}
+            debug={debug}
+          />
+        </SceneErrorBoundary>
       )}
       <ScopeOverlay />
       <HudFrame>

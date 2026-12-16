@@ -2,7 +2,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
+import { stopAmbience, updateAmbience } from "@/lib/audio";
 import { currentZoom, useMissionStore } from "@/game/store/mission-store";
+import { useSettingsStore } from "@/game/store/settings-store";
 import { crowdCapsules } from "@/game/systems/crowd";
 import {
   queueFire,
@@ -94,6 +96,7 @@ export function SimDriver({ simRef, params, heightAt, holdTable, tools, spotter 
       document.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("blur", release);
       document.removeEventListener("pointerlockchange", onLockChange);
+      stopAmbience();
     };
   }, [simRef]);
 
@@ -121,6 +124,12 @@ export function SimDriver({ simRef, params, heightAt, holdTable, tools, spotter 
       detection: sim.detection.level,
       rangeM: range,
       impactMil,
+    });
+    updateAmbience({
+      running: store.pointerLocked && !store.outcome,
+      windMps: windNow.speed,
+      heartBpm: sim.bpm,
+      volume: useSettingsStore.getState().volume,
     });
   }
 
